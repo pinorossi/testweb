@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Speed Math Challenge</title>
+    <style>
+        :root {
+            --primary-blue: #1e3a8a;
+            --secondary-blue: #3b82f6;
+            --accent-orange: #f97316;
+            --light-bg: #f8fafc;
+            --text-dark: #1e293b;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--light-bg);
+            color: var(--text-dark);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        #game-container {
+            background: white;
+            padding: 2rem;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            text-align: center;
+            width: 90%;
+            max-width: 500px;
+            border-top: 8px solid var(--accent-orange);
+        }
+
+        h1 { color: var(--primary-blue); margin-bottom: 0.5rem; }
+        
+        .hidden { display: none !important; }
+
+        /* Timer Bar */
+        #timer-container {
+            width: 100%;
+            height: 10px;
+            background: #e2e8f0;
+            border-radius: 5px;
+            margin: 20px 0;
+            overflow: hidden;
+        }
+
+        #timer-bar {
+            height: 100%;
+            background: var(--accent-orange);
+            width: 100%;
+            transition: width 0.1s linear;
+        }
+
+        /* Game Elements */
+        #question {
+            font-size: 3rem;
+            font-weight: bold;
+            color: var(--primary-blue);
+            margin: 20px 0;
+        }
+
+        input[type="number"] {
+            font-size: 2rem;
+            width: 120px;
+            padding: 10px;
+            border: 3px solid var(--secondary-blue);
+            border-radius: 10px;
+            text-align: center;
+            outline: none;
+        }
+
+        button {
+            background-color: var(--primary-blue);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1.1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.3s;
+            margin-top: 20px;
+        }
+
+        button:hover { background-color: var(--secondary-blue); }
+
+        #stats {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 1rem;
+            font-weight: bold;
+            color: var(--secondary-blue);
+        }
+
+        .level-badge {
+            background: var(--accent-orange);
+            color: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+        }
+
+        #feedback {
+            height: 20px;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="start-screen">
+            <h1>Speed Math</h1>
+            <p>Hai 5 secondi per ogni risposta!<br>Livello 1: 1 cifra | Livello 2: 2 cifre</p>
+            <button onclick="startGame()">Inizia Gioco</button>
+        </div>
+
+        <div id="game-screen" class="hidden">
+            <div id="stats">
+                <span id="level-display" class="level-badge">Livello 1</span>
+                <span>Domanda: <span id="q-number">1</span>/5</span>
+                <span>Punti: <span id="score">0</span></span>
+            </div>
+            
+            <div id="timer-container">
+                <div id="timer-bar"></div>
+            </div>
+
+            <div id="question">? + ?</div>
+            
+            <input type="number" id="answer-input" autocomplete="off">
+            <div id="feedback"></div>
+        </div>
+
+        <div id="end-screen" class="hidden">
+            <h1>Fine Partita!</h1>
+            <p style="font-size: 1.5rem;">Il tuo punteggio totale:</p>
+            <div id="final-score" style="font-size: 4rem; font-weight: bold; color: var(--accent-orange);">0</div>
+            <button onclick="location.reload()">Riprova</button>
+        </div>
+    </div>
+
+    <script>
+        // Configurazione Gioco
+        let score = 0;
+        let currentLevel = 1;
+        let questionCount = 0;
+        let correctAnswer = 0;
+        let timerInterval;
+        let timeLeft = 5;
+        const totalQuestionsPerLevel = 5;
+
+        // Elementi DOM
+        const startScreen = document.getElementById('start-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const endScreen = document.getElementById('end-screen');
+        const questionEl = document.getElementById('question');
+        const answerInput = document.getElementById('answer-input');
+        const timerBar = document.getElementById('timer-bar');
+        const scoreEl = document.getElementById('score');
+        const qNumEl = document.getElementById('q-number');
+        const levelEl = document.getElementById('level-display');
+        const feedbackEl = document.getElementById('feedback');
+
+        function startGame() {
+            startScreen.classList.add('hidden');
+            gameScreen.classList.remove('hidden');
+            nextQuestion();
+        }
+
+        function nextQuestion() {
+            questionCount++;
+            if (questionCount > totalQuestionsPerLevel) {
+                if (currentLevel === 1) {
+                    startLevelTwo();
+                    return;
+                } else {
+                    endGame();
+                    return;
+                }
+            }
+
+            updateUI();
+            generateQuestion();
+            resetTimer();
+            answerInput.value = '';
+            answerInput.focus();
+        }
+
+        function generateQuestion() {
+            let n1, n2;
+            if (currentLevel === 1) {
+                n1 = Math.floor(Math.random() * 9) + 1;
+                n2 = Math.floor(Math.random() * 9) + 1;
+            } else {
+                n1 = Math.floor(Math.random() * 90) + 10;
+                n2 = Math.floor(Math.random() * 90) + 10;
+            }
+            
+            // Alterna tra + e -
+            const isPlus = Math.random() > 0.5;
+            if (isPlus) {
+                correctAnswer = n1 + n2;
+                questionEl.textContent = `${n1} + ${n2}`;
+            } else {
+                // Assicura risultato positivo per semplicità
+                const max = Math.max(n1, n2);
+                const min = Math.min(n1, n2);
+                correctAnswer = max - min;
+                questionEl.textContent = `${max} - ${min}`;
+            }
+        }
+
+        function startLevelTwo() {
+            currentLevel = 2;
+            questionCount = 0;
+            levelEl.textContent = "Livello 2";
+            levelEl.style.backgroundColor = "#1e3a8a"; // Cambio colore per feedback visivo
+            feedbackEl.textContent = "LIVELLO 2! PIÙ DIFFICILE!";
+            feedbackEl.style.color = "var(--primary-blue)";
+            setTimeout(nextQuestion, 1500);
+        }
+
+        // Ascolta l'input dell'utente
+        answerInput.addEventListener('input', (e) => {
+            if (parseInt(e.target.value) === correctAnswer) {
+                score += (currentLevel * 10) + Math.ceil(timeLeft); // Bonus velocità
+                scoreEl.textContent = score;
+                feedbackEl.textContent = "Corretto!";
+                feedbackEl.style.color = "green";
+                clearInterval(timerInterval);
+                setTimeout(nextQuestion, 600);
+            }
+        });
+
+        function resetTimer() {
+            clearInterval(timerInterval);
+            timeLeft = 5;
+            timerBar.style.width = "100%";
+            
+            timerInterval = setInterval(() => {
+                timeLeft -= 0.1;
+                const percent = (timeLeft / 5) * 100;
+                timerBar.style.width = percent + "%";
+
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    feedbackEl.textContent = "Tempo scaduto!";
+                    feedbackEl.style.color = "red";
+                    setTimeout(nextQuestion, 1000);
+                }
+            }, 100);
+        }
+
+        function updateUI() {
+            qNumEl.textContent = questionCount;
+            feedbackEl.textContent = "";
+        }
+
+        function endGame() {
+            gameScreen.classList.add('hidden');
+            endScreen.classList.remove('hidden');
+            document.getElementById('final-score').textContent = score;
+        }
+
+    </script>
+</body>
+</html>
